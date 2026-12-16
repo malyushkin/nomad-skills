@@ -1,0 +1,24 @@
+{
+  "name": "travel-recap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "render": "remotion render src/index.ts Recap out/my-year.mp4 --gl=angle --concurrency=1 --port=8765 --props='{\"csv\":\"my-year.csv\"}'",
+    "render:test": "remotion render src/index.ts Recap out/example.mp4 --gl=angle --concurrency=1 --port=8765 --props='{\"csv\":\"example.csv\"}'"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "@turf/turf": "^7.5.1",
+    "maplibre-gl": "^6.22.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.3.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

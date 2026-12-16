@@ -1,0 +1,6 @@
+trip,trip_dates,date,from,from_lon,from_lat,to,to_lon,to_lat,to_country,mode,label_side
+Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-10,Lisbon,-9.1393,38.7223,Milan,8.7281,45.6306,IT,plane,
+Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-10,Milan,8.7281,45.6306,Como,9.0852,45.8081,IT,train,left
+Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-16,Como,9.0852,45.8081,Verona,10.9916,45.4384,IT,train,
+Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-18,Verona,10.9916,45.4384,Innsbruck,11.4041,47.2692,AT,train,left
+Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-20,Innsbruck,11.4041,47.2692,Lisbon,-9.1393,38.7223,PT,plane,
