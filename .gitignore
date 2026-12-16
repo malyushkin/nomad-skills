@@ -2,3 +2,5 @@ node_modules/
 out/
 .env
 .DS_Store
+# A user's own trips stay out of git.
+travel-recap/data/my-year.csv
