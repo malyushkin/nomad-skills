@@ -22,7 +22,7 @@ export function framingPoints(legs: Leg[]): Pt[][] {
 }
 
 // Zoom 7.4 keeps a trip's surroundings in view, but stops a few km apart (Cascais, Estoril) then sit on
-// one dot; a frame whose stops all fit within 20 km may come in to 10.5, past the tiles' z9, to separate them.
+// one dot; a frame whose stops all fit within 20 km may come in to 10.5, overzooming the z8 tiles, to separate them.
 export function maxZoomFor(points: Pt[]): number {
   const [w, s, e, n] = turf.bbox(turf.multiPoint(points));
   return turf.distance([w, s], [e, n]) < 20 ? 10.5 : 7.4;

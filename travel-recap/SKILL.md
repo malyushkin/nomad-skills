@@ -30,8 +30,10 @@ One row per leg (one move from one stop to the next), in date order. The header 
 
 Rules:
 
-- Home is the `from` of the first row. Every trip starts and ends at home. A trip that runs past 31 December still
-  ends with its leg home, even if that leg is dated in January. The title year comes from the first row.
+- Home is the `from` of the first row, at its city centre even when the trip flies from there. Every trip starts
+  and ends at home. A trip that runs past 31 December still ends with its leg home, even if that leg is dated in
+  January. A trip that started last year belongs to last year's recap, so leave it out. The title year comes from the
+  first row.
 - A stop has one name and one coordinate for the whole year: its airport if the person flew there, otherwise the city
   centre. A leg starts where the previous leg of the same trip ended.
 - All rows of one trip share the same `trip` and `trip_dates`. A typo in `trip` splits the trip in two, and the parser
@@ -39,13 +41,14 @@ Rules:
 - No comma inside a cell: the parser splits on commas and has no quoting. Write `Washington DC`, not
   `Washington, D.C.`.
 - Days count from a trip's first leg to its last, both days included.
+- In Excel, save as "CSV UTF-8": plain CSV breaks `·` and `–` in titles.
 
 A broken row stops the render before the first frame, with its row number and the reason, for example
 `row 4: mode "trian" is not one of plane, train, car, bus, boat`.
 
 ## Example
 
-Three rows of `data/example.csv`, a flight out and a train between two towns:
+The header and the first two rows of `data/example.csv`, a flight out and a train between two towns:
 
 ```csv
 trip,trip_dates,date,from,from_lon,from_lat,to,to_lon,to_lat,to_country,mode,label_side
@@ -53,7 +56,7 @@ Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-10,Lisbon,-9.1393,38.
 Milan · Como · Verona · Innsbruck,10 – 20 Apr,2026-04-10,Milan,8.7281,45.6306,Como,9.0852,45.8081,IT,train,left
 ```
 
-The whole file has two trips from Lisbon: a week in Italy and Austria, and a weekend in Porto by train. Milan is the
+The whole file has two trips from Lisbon: eleven days in Italy and Austria, and a weekend in Porto by train. Milan is the
 airport (MXP), because the trip flew there; the other stops are city centres.
 
 ## Coordinates
@@ -71,7 +74,7 @@ dates of every trip, and a posted story or reel is public.
 
 The base map comes from the Protomaps API, free for non-commercial use. Once per person:
 
-1. Sign up at https://protomaps.com/api and create an API key.
+1. Sign up through https://protomaps.com/api and create an API key in your account.
 2. Add `http://localhost:8765` to the key's allowed origins.
 3. Copy `.env.example` to `.env` and paste the key after `REMOTION_PROTOMAPS_KEY=`.
 
