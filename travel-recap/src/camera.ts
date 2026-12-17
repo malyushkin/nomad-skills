@@ -9,22 +9,21 @@ export type Cam = {center: Pt; zoom: number};
 
 // Stops this close together may get a close-up.
 const CLOSE_KM = 40;
+const LONG_KM = 100;
 
 // A flight frames its two airports; a ground leg frames its whole run of consecutive legs in the same trip and mode,
 // so short hops between nearby towns do not zoom in and out, while a bus loop between trains gets a frame of its own.
-// Hops under CLOSE_KM and longer legs never share a run: day trips by bus after a long bus ride get their close-up.
+// A run also breaks between a hop under CLOSE_KM and a ride of LONG_KM or more: day trips by bus after a long bus
+// ride get their close-up, while a loop of 35 and 45 km hops keeps one frame.
 export function framingPoints(legs: Leg[]): Pt[][] {
-  const short = (l: Leg) => legKm(l) < CLOSE_KM;
-  const run = (j: number, leg: Leg) => {
-    const l = legs[j];
-    return l && l.mode !== 'plane' && l.mode === leg.mode && l.trip === leg.trip && short(l) === short(leg);
-  };
+  const clash = (a: Leg, b: Leg) => Math.min(legKm(a), legKm(b)) < CLOSE_KM && Math.max(legKm(a), legKm(b)) >= LONG_KM;
+  const joins = (a: Leg | undefined, b: Leg) => !!a && a.mode !== 'plane' && a.mode === b.mode && a.trip === b.trip && !clash(a, b);
   return legs.map((leg, i) => {
     if (leg.mode === 'plane') return [leg.from.at, leg.to.at];
     let lo = i;
     let hi = i;
-    while (run(lo - 1, leg)) lo--;
-    while (run(hi + 1, leg)) hi++;
+    while (joins(legs[lo - 1], legs[lo])) lo--;
+    while (joins(legs[hi + 1], legs[hi])) hi++;
     return [legs[lo].from.at, ...legs.slice(lo, hi + 1).map((l) => l.to.at)];
   });
 }

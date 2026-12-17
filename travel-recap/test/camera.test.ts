@@ -44,6 +44,17 @@ test('a change of mode starts a new run', () => {
   expect(f[2]).toEqual(f[1]);
   expect(f[0]).toEqual([lis.at, cas.at]);
 });
+test('hops under 100 km keep one run, so a loop around a town does not zoom in and out', () => {
+  // Lisbon → Setúbal is about 31 km, Setúbal → Évora about 86 km: still one frame.
+  const stop = (name: string, lon: number, lat: number) => ({name, at: [lon, lat] as [number, number]});
+  const lis = stop('Lisbon', -9.1393, 38.7223);
+  const set = stop('Setúbal', -8.8926, 38.5244);
+  const evo = stop('Évora', -7.9097, 38.5714);
+  const hop = (from: typeof lis, to: typeof lis) => ({...trip[1], trip: 'Alentejo', mode: 'car' as const, from, to});
+  const f = framingPoints([hop(lis, set), hop(set, evo), hop(evo, lis)]);
+  expect(f[0]).toEqual([lis.at, set.at, evo.at, lis.at]);
+  expect(f[2]).toEqual(f[0]);
+});
 test('only stops within 40 km of each other let the camera past zoom 7.4', () => {
   expect(maxZoomFor([[-9.4215, 38.6979], [-9.3977, 38.7057], [-9.3817, 38.8029]])).toBe(10.5); // Cascais, Estoril, Sintra
   expect(maxZoomFor([[-9.1393, 38.7223], [-8.8926, 38.5244]])).toBe(10.5); // Lisbon → Setúbal, about 31 km
