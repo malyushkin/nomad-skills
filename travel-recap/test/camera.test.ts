@@ -11,9 +11,24 @@ const overview: Cam = {center: [10, 10], zoom: 2};
 
 test('a ground run is framed as one', () => {
   const f = framingPoints(trip);
-  expect(f[1]).toEqual(f[3]); // Milan → Como frames like Verona → Innsbruck
-  expect(f[1]).toHaveLength(4);
+  expect(f[2]).toEqual(f[3]); // Como → Verona frames like Verona → Innsbruck
+  expect(f[2]).toHaveLength(3);
+  expect(f[1]).toHaveLength(2); // Milan → Como, 34 km, is a short hop: a frame of its own
   expect(f[0]).toHaveLength(2); // a flight frames its two airports
+});
+test('short hops after a long ride in the same mode get a frame of their own', () => {
+  // Lisbon → Porto by train, a train out to Matosinhos and back, the train home.
+  const stop = (name: string, lon: number, lat: number) => ({name, at: [lon, lat] as [number, number]});
+  const lis = stop('Lisbon', -9.1393, 38.7223);
+  const opo = stop('Porto', -8.6291, 41.1579);
+  const mat = stop('Matosinhos', -8.69, 41.1844);
+  const hop = (from: typeof lis, to: typeof lis) => ({...trip[1], trip: 'Porto', mode: 'train' as const, from, to});
+  const f = framingPoints([hop(lis, opo), hop(opo, mat), hop(mat, opo), hop(opo, lis)]);
+  expect(f[1]).toEqual([opo.at, mat.at, opo.at]);
+  expect(f[2]).toEqual(f[1]);
+  expect(maxZoomFor(f[1])).toBe(10.5);
+  expect(f[0]).toEqual([lis.at, opo.at]);
+  expect(f[3]).toEqual([opo.at, lis.at]);
 });
 test('a change of mode starts a new run', () => {
   // Lisbon → Cascais by train, a bus loop to Estoril and Sintra, back by train: the loop is framed on its own.
@@ -29,9 +44,10 @@ test('a change of mode starts a new run', () => {
   expect(f[2]).toEqual(f[1]);
   expect(f[0]).toEqual([lis.at, cas.at]);
 });
-test('only stops within 20 km of each other let the camera past zoom 7.4', () => {
+test('only stops within 40 km of each other let the camera past zoom 7.4', () => {
   expect(maxZoomFor([[-9.4215, 38.6979], [-9.3977, 38.7057], [-9.3817, 38.8029]])).toBe(10.5); // Cascais, Estoril, Sintra
-  expect(maxZoomFor(framingPoints(trip)[1])).toBe(7.4);
+  expect(maxZoomFor([[-9.1393, 38.7223], [-8.8926, 38.5244]])).toBe(10.5); // Lisbon → Setúbal, about 31 km
+  expect(maxZoomFor(framingPoints(trip)[2])).toBe(7.4);
   expect(maxZoomFor([[-9.1393, 38.7223], [-8.6859, 39.2369]])).toBe(7.4); // Lisbon → Santarém, about 70 km
 });
 test("the intro holds the first leg's camera", () => {

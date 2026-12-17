@@ -16,6 +16,19 @@ test('frame 0: home only, no lines, no header', () => {
   expect(s.lines.features).toHaveLength(0);
   expect(s.header).toBeNull();
 });
+test('a home that moves mid-year, a connection country and a year that ends away', () => {
+  const moves = parseLegs(readFileSync('test/fixtures/moves.csv', 'utf8'));
+  const sm = buildSchedule(moves);
+  const s0 = stateAt(0, moves, sm);
+  expect(s0.stops.features.map((f) => f.properties.name)).toEqual(['Lisbon']);
+  expect(s0.countries).toEqual([{code: 'PT', at: 0}]);
+  const end = stateAt(sm.durationInFrames - 1, moves, sm);
+  expect(end.countries.map((c) => c.code)).toEqual(['PT', 'ES', 'DK', 'MA']); // Frankfurt is a connection
+  expect(Object.keys(end.fills)).toEqual(['PT', 'ES', 'DK', 'MA']);
+  expect(end.days).toBeCloseTo(3 + 1 + 4 + 12); // Marrakesh counts 20–31 Dec
+  const rank = Object.fromEntries(end.stops.features.map((f) => [f.properties.name, f.properties.rank]));
+  expect(rank).toEqual({Lisbon: 1, Porto: 2, Madrid: 1, Frankfurt: 2, Copenhagen: 2, Marrakesh: 2});
+});
 test('countries arrive in order with their arrival frame', () => {
   const s = stateAt(last, trip, schedule);
   expect(s.countries.map((c) => c.code)).toEqual(['PT', 'IT', 'AT']);
@@ -72,7 +85,7 @@ test('days count up during each stay, like km', () => {
   expect(stateAt(last, trip, schedule).days).toBeCloseTo(11); // back on 20 Apr
 });
 test('days add up across trips, a day trip counts as one', () => {
-  const dayTrip = trip.slice(0, 2).map((l) => ({...l, trip: 'Day trip', tripDates: '22 Apr', date: '2026-04-22'}));
+  const dayTrip = [trip[0], trip[4]].map((l) => ({...l, trip: 'Day trip', tripDates: '22 Apr', date: '2026-04-22'}));
   const both = [...trip, ...dayTrip];
   const s2 = buildSchedule(both);
   expect(stateAt(s2.durationInFrames - 1, both, s2).days).toBeCloseTo(12);

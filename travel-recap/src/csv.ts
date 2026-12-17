@@ -1,7 +1,6 @@
 import type {Mode, Pt} from './config';
 
 export type Stop = {name: string; at: Pt};
-export type Home = {name: string; at: Pt; country: string};
 export type Leg = {
   trip: string;
   tripDates: string;
@@ -31,11 +30,7 @@ export function parseLegs(csv: string): Leg[] {
       throw new Error(`row ${row}: ${fmt(stop)} differs from row ${first.row}, ${fmt({name: stop.name, at: first.at})}`);
     }
   };
-  // Home is where the first leg starts.
-  let home = '';
-  const endsHome = (leg: Leg | undefined, row: number) => {
-    if (leg && leg.to.name !== home) throw new Error(`row ${row}: trip "${leg.trip}" does not end in ${home}`);
-  };
+  let tripStart: Stop | undefined;
   lines.slice(1).forEach((line, i) => {
     const row = i + 2;
     const cells = line.split(',');
@@ -50,7 +45,7 @@ export function parseLegs(csv: string): Leg[] {
       return v;
     };
     if (!MODES.includes(c.mode)) fail('mode', `is not one of ${MODES.join(', ')}`);
-    if (!/^[A-Z]{2}$/.test(c.to_country)) fail('to_country', 'is not two capital letters');
+    if (c.to_country !== '' && !/^[A-Z]{2}$/.test(c.to_country)) fail('to_country', 'is not two capital letters');
     if (!['', 'left', 'right'].includes(c.label_side)) fail('label_side', 'is not left, right or empty');
     for (const col of ['trip', 'trip_dates', 'date', 'from', 'to']) if (c[col] === '') fail(col, 'is empty');
     if (!isIsoDay(c.date)) fail('date', 'is not a YYYY-MM-DD day');
@@ -66,28 +61,45 @@ export function parseLegs(csv: string): Leg[] {
       labelSide: c.label_side === 'left' ? 'left' : 'right',
     };
     const prev = legs.at(-1);
-    if (!prev) home = leg.from.name;
-    // timeline.ts groups trips by title and dates, so a typo in either starts a new trip.
-    const sameTrip = prev?.trip === leg.trip && prev?.tripDates === leg.tripDates;
-    if (prev && sameTrip && !sameStop(prev.to, leg.from)) {
+    if (prev && sameTrip(prev, leg) && !sameStop(prev.to, leg.from)) {
       throw new Error(`row ${row}: from ${fmt(leg.from)} is not where row ${row - 1} ended, ${fmt(prev.to)}`);
     }
-    if (!sameTrip) {
-      if (leg.from.name !== home) throw new Error(`row ${row}: trip "${leg.trip}" does not start in ${home}`);
-      endsHome(prev, row - 1);
+    // A trip starts where the one before it ended: home, or a new home after a move.
+    if (prev && !sameTrip(prev, leg)) {
+      // timeline.ts groups trips by title and dates, so a typo in either splits a trip. The part before the split
+      // then ends away from where it started, which a trip does only when the person moves.
+      const shared = prev.trip === leg.trip ? 'title' : prev.tripDates === leg.tripDates ? 'dates' : '';
+      if (shared && !sameStop(prev.to, tripStart!)) {
+        throw new Error(`row ${row}: trip "${leg.trip}" has the ${shared} of the trip before it, which ended in ${prev.to.name}, away from where it started; a typo in the title or dates?`);
+      }
+      if (!sameStop(prev.to, leg.from)) throw new Error(`row ${row}: trip "${leg.trip}" does not start in ${fmt(prev.to)}, where the trip before it ended`);
     }
+    if (!prev || !sameTrip(prev, leg)) tripStart = leg.from;
     checkSeen(leg.from, row);
     checkSeen(leg.to, row);
     legs.push(leg);
   });
-  endsHome(legs.at(-1), legs.length + 1);
+  // An empty country marks a connection airport the person does not count as a visit.
+  legs.forEach((leg, i) => {
+    const next = legs[i + 1];
+    if (leg.toCountry === '' && (leg.mode !== 'plane' || !next || !sameTrip(leg, next) || next.mode !== 'plane')) {
+      throw new Error(`row ${i + 2}: to_country is empty, but ${leg.to.name} is not a connection between two flights of one trip`);
+    }
+  });
   return legs;
 }
 
-// Home's country comes from the first leg back there: the parser makes every trip end at home.
-export function homeOf(legs: Leg[]): Home {
+// Where the year starts: the first trip's start. The CSV has no from_country, so its country comes from a later
+// leg that goes there.
+export function startOf(legs: Leg[]): {name: string; at: Pt; country: string} {
   const {name, at} = legs[0].from;
-  return {name, at, country: legs.find((l) => l.to.name === name)!.toCountry};
+  const back = legs.find((l) => l.to.name === name);
+  if (!back) throw new Error(`the year starts in ${name}, but no row goes there, so its country is unknown`);
+  return {name, at, country: back.toCountry};
+}
+
+function sameTrip(a: Leg, b: Leg): boolean {
+  return a.trip === b.trip && a.tripDates === b.tripDates;
 }
 
 // Round-tripping through Date rejects days like 2026-02-30.

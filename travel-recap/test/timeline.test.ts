@@ -46,3 +46,10 @@ test('a stay pauses in proportion to the days spent there', () => {
   expect(stay[4]).toBe(0); // the last leg ends the trip
   s.legs.slice(1).forEach((l, i) => expect(l.start).toBeGreaterThanOrEqual(s.legs[i].start + s.legs[i].frames + s.legs[i].stay));
 });
+test('a year that ends away holds its last stop for the days left in the year', () => {
+  const moves = parseLegs(readFileSync('test/fixtures/moves.csv', 'utf8'));
+  const s = buildSchedule(moves);
+  expect(s.legs.at(-1)!.stay).toBeGreaterThan(0); // Marrakesh, 20–31 Dec
+  expect(s.legs[2].stay).toBe(0); // the move to Madrid: a trip that is not the year's last has no last stay
+  expect(s.legs[5].stay).toBe(0); // back in Madrid from Copenhagen
+});

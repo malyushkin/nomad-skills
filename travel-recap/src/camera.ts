@@ -2,30 +2,38 @@ import * as turf from '@turf/turf';
 import type {Pt} from './config';
 import type {Leg} from './csv';
 import {clamp01, ease} from './ease';
+import {legKm} from './geometry';
 import type {Schedule} from './timeline';
 
 export type Cam = {center: Pt; zoom: number};
 
-// A flight frames its two airports; a ground leg frames its whole run of consecutive legs in the same trip
-// and mode, so short hops between nearby towns do not zoom in and out, while a bus loop between trains gets a
-// frame of its own.
+// Stops this close together may get a close-up.
+const CLOSE_KM = 40;
+
+// A flight frames its two airports; a ground leg frames its whole run of consecutive legs in the same trip and mode,
+// so short hops between nearby towns do not zoom in and out, while a bus loop between trains gets a frame of its own.
+// Hops under CLOSE_KM and longer legs never share a run: day trips by bus after a long bus ride get their close-up.
 export function framingPoints(legs: Leg[]): Pt[][] {
-  const run = (i: number, mode: Leg['mode']) => legs[i] && legs[i].mode !== 'plane' && legs[i].mode === mode;
+  const short = (l: Leg) => legKm(l) < CLOSE_KM;
+  const run = (j: number, leg: Leg) => {
+    const l = legs[j];
+    return l && l.mode !== 'plane' && l.mode === leg.mode && l.trip === leg.trip && short(l) === short(leg);
+  };
   return legs.map((leg, i) => {
     if (leg.mode === 'plane') return [leg.from.at, leg.to.at];
     let lo = i;
     let hi = i;
-    while (run(lo - 1, leg.mode) && legs[lo - 1].trip === leg.trip) lo--;
-    while (run(hi + 1, leg.mode) && legs[hi + 1].trip === leg.trip) hi++;
+    while (run(lo - 1, leg)) lo--;
+    while (run(hi + 1, leg)) hi++;
     return [legs[lo].from.at, ...legs.slice(lo, hi + 1).map((l) => l.to.at)];
   });
 }
 
-// Zoom 7.4 keeps a trip's surroundings in view, but stops a few km apart (Cascais, Estoril) then sit on
-// one dot; a frame whose stops all fit within 20 km may come in to 10.5, overzooming the z8 tiles, to separate them.
+// Zoom 7.4 keeps a trip's surroundings in view, but stops a few km apart (Cascais, Estoril) then sit on one dot;
+// a frame whose stops all fit within CLOSE_KM (a day trip out of town) may come in to 10.5, overzooming the z8 tiles.
 export function maxZoomFor(points: Pt[]): number {
   const [w, s, e, n] = turf.bbox(turf.multiPoint(points));
-  return turf.distance([w, s], [e, n]) < 20 ? 10.5 : 7.4;
+  return turf.distance([w, s], [e, n]) < CLOSE_KM ? 10.5 : 7.4;
 }
 
 const mix = (a: Cam, b: Cam, t: number): Cam => ({

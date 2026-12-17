@@ -32,23 +32,31 @@ export function groupTrips(legs: Leg[]): Trip[] {
   return trips;
 }
 
+// Days at a leg's destination before the trip's next leg. A year that ends away (a trip still on in late December)
+// holds its last stop for the days left in the year.
+export function stayDays(legs: Leg[], trips: Trip[], t: number, j: number): number {
+  const trip = trips[t];
+  const i = trip.legs[j];
+  const next = trip.legs[j + 1];
+  const day = (d: string) => Date.parse(d) / 86_400_000;
+  if (next !== undefined) return day(legs[next].date) - day(legs[i].date);
+  const endsAway = t === trips.length - 1 && legs[i].to.name !== legs[trip.legs[0]].from.name;
+  return endsAway ? day(`${legs[i].date.slice(0, 4)}-12-31`) - day(legs[i].date) : 0;
+}
+
 // Every leg and every stay shares the frames left after the intro, outro, camera moves and gaps, by weight:
 // a leg by sqrt(km) clamped to 15..30, a stay by the days until the trip's next leg (7 days hold; 1 day,
 // barely). Everything rounds down, so the total never passes MAX_FRAMES.
 export function buildSchedule(legs: Leg[]): Schedule {
   const trips = groupTrips(legs);
   const legWeight = (i: number) => Math.min(LEG_CEIL, Math.max(Math.sqrt(legKm(legs[i])), LEG_FLOOR));
-  const stayWeight = (i: number, next: number | undefined) => {
-    if (next === undefined) return 0;
-    const days = (Date.parse(legs[next].date) - Date.parse(legs[i].date)) / 86_400_000;
-    return Math.min(STAY_MAX, STAY_PER_DAY * Math.max(0, days));
-  };
+  const stayWeight = (t: number, j: number) => Math.min(STAY_MAX, STAY_PER_DAY * Math.max(0, stayDays(legs, trips, t, j)));
   let weight = 0;
   let fixed = INTRO + OUTRO;
-  for (const t of trips) {
-    fixed += CAMERA_MOVE + GAP * t.legs.length;
-    t.legs.forEach((i, j) => (weight += legWeight(i) + stayWeight(i, t.legs[j + 1])));
-  }
+  trips.forEach((trip, t) => {
+    fixed += CAMERA_MOVE + GAP * trip.legs.length;
+    trip.legs.forEach((i, j) => (weight += legWeight(i) + stayWeight(t, j)));
+  });
   const unit = Math.min(UNIT_MAX, (MAX_FRAMES - fixed) / weight);
   if (Math.floor(LEG_FLOOR * unit) < MIN_LEG) {
     const big = trips.reduce((a, b) => (b.legs.length > a.legs.length ? b : a));
@@ -56,17 +64,17 @@ export function buildSchedule(legs: Leg[]): Schedule {
   }
   const schedule: Schedule = {durationInFrames: 0, legs: [], trips: [], outroStart: 0};
   let cursor = INTRO;
-  for (const trip of trips) {
+  trips.forEach((trip, t) => {
     let at = cursor + CAMERA_MOVE;
     trip.legs.forEach((i, j) => {
       const frames = Math.floor(legWeight(i) * unit);
-      const stay = Math.floor(stayWeight(i, trip.legs[j + 1]) * unit);
+      const stay = Math.floor(stayWeight(t, j) * unit);
       schedule.legs.push({start: at, frames, stay});
       at += frames + stay + GAP;
     });
     schedule.trips.push({start: cursor, end: at});
     cursor = at;
-  }
+  });
   schedule.outroStart = cursor;
   schedule.durationInFrames = cursor + OUTRO;
   return schedule;
