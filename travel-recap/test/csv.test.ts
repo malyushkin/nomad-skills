@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, test} from 'vitest';
-import {homeOf, parseLegs} from '../src/csv';
+import {parseLegs, startOf} from '../src/csv';
 
 const fixture = readFileSync('test/fixtures/trip.csv', 'utf8');
 
@@ -25,7 +25,7 @@ test('rejects an unknown mode with its row number', () => {
   expect(() => parseLegs(fixtureWith(2, {mode: 'trian'}))).toThrow(/row 4.*mode/);
 });
 test('rejects a country that is not two capital letters', () => {
-  expect(() => parseLegs(fixtureWith(1, {to_country: ''}))).toThrow(/row 3.*to_country/);
+  expect(() => parseLegs(fixtureWith(1, {to_country: 'it'}))).toThrow(/row 3.*to_country/);
 });
 test('rejects coordinates out of range', () => {
   expect(() => parseLegs(fixtureWith(1, {to_lat: '95'}))).toThrow(/row 3.*to_lat/);
@@ -43,10 +43,33 @@ test('rejects a stop whose coordinates differ from an earlier row of the year', 
   const conflict = twoTrips.replace(/(again,.*?,)Milan,8\.7281,45\.6306/, '$1Milan,9.1900,45.4642');
   expect(() => parseLegs(conflict)).toThrow(/row 7.*Milan.*row 2/);
 });
-test('rejects a trip that does not start and end at home', () => {
-  // A typo in one row's title splits the trip: the split-off part starts in Milan.
-  expect(() => parseLegs(fixtureWith(1, {trip: 'Milan · Como'}))).toThrow(/row 3.*start.*Lisbon/);
-  expect(() => parseLegs(fixture.trim().split('\n').slice(0, 5).join('\n'))).toThrow(/row 5.*end.*Lisbon/);
+test('rejects a title typo that splits a trip', () => {
+  // The part before the typo ends in Milan, away from where it started, and shares the trip's dates.
+  expect(() => parseLegs(fixtureWith(1, {trip: 'Milan · Como'}))).toThrow(/row 3.*dates.*Milan.*typo/);
+  expect(() => parseLegs(fixtureWith(4, {trip: 'Innsbruck'}))).toThrow(/row 6.*dates.*Innsbruck.*typo/);
+});
+// An invented year: home in Lisbon, a move to Madrid in March, Copenhagen via Frankfurt, the year's end in Marrakesh.
+const moves = readFileSync('test/fixtures/moves.csv', 'utf8');
+test('a trip starts where the trip before it ended, so home can move mid-year', () => {
+  expect(parseLegs(moves)).toHaveLength(7);
+  expect(startOf(parseLegs(moves))).toEqual({name: 'Lisbon', at: [-9.1393, 38.7223], country: 'PT'});
+  const lines = moves.trim().split('\n');
+  lines[3] = lines[3].replace('2026-03-01,Lisbon,-9.1393,38.7223', '2026-03-01,Porto,-8.6291,41.1579');
+  expect(() => parseLegs(lines.join('\n'))).toThrow(/row 4.*start.*Lisbon/);
+});
+test('the start needs a country: some row must go there', () => {
+  const lines = moves.trim().split('\n');
+  const away = [lines[0], ...lines.slice(3)].join('\n');
+  expect(() => startOf(parseLegs(away))).toThrow(/Lisbon.*country/);
+});
+test('an empty country marks a connection between two flights, kept out of the count', () => {
+  expect(parseLegs(moves)[3]).toMatchObject({to: {name: 'Frankfurt'}, toCountry: ''});
+  expect(() => parseLegs(moves.replace(',PT,train,\nMadrid', ',,train,\nMadrid'))).toThrow(/row 3.*to_country.*connection/);
+  expect(() => parseLegs(moves.replace(',MA,plane,', ',,plane,'))).toThrow(/row 8.*to_country.*connection/);
+});
+test('a year may end away from home', () => {
+  expect(parseLegs(moves).at(-1)).toMatchObject({to: {name: 'Marrakesh'}});
+  expect(parseLegs(fixture.trim().split('\n').slice(0, 5).join('\n'))).toHaveLength(4);
 });
 test('rejects a header that does not match the columns', () => {
   // Swapped lon/lat in the header would still parse for longitudes within ±90.
@@ -60,8 +83,8 @@ test('rejects a date that is not a real ISO day', () => {
 test('rejects a date earlier than the row before', () => {
   expect(() => parseLegs(fixtureWith(2, {date: '2026-01-01'}))).toThrow(/row 4.*date.*row 3/);
 });
-test('home is the first row\'s from, with the country of the leg that returns there', () => {
-  expect(homeOf(parseLegs(fixture))).toEqual({name: 'Lisbon', at: [-9.1393, 38.7223], country: 'PT'});
+test('the year starts at the first row\'s from, with the country of a leg that goes there', () => {
+  expect(startOf(parseLegs(fixture))).toEqual({name: 'Lisbon', at: [-9.1393, 38.7223], country: 'PT'});
 });
 test('rejects a CSV with only the header', () => {
   expect(() => parseLegs(fixture.split('\n')[0])).toThrow(/no legs/);
@@ -71,5 +94,10 @@ test('parses an Excel export with a BOM and CRLF line ends', () => {
   expect(parseLegs('\uFEFF' + fixture.replaceAll('\n', '\r\n'))).toHaveLength(5);
 });
 test('rejects a trip_dates typo, which would split the trip and miscount days', () => {
-  expect(() => parseLegs(fixtureWith(1, {trip_dates: '10 – 21 Apr'}))).toThrow(/row 3.*start.*Lisbon/);
+  expect(() => parseLegs(fixtureWith(1, {trip_dates: '10 – 21 Apr'}))).toThrow(/row 3.*title.*Milan.*typo/);
+});
+test('two trips in a row may share a title or dates when the first one came home', () => {
+  const lines = fixture.trim().split('\n');
+  const again = lines.slice(1).map((l) => l.replace('10 – 20 Apr', '1 – 9 May').replaceAll('2026-04-', '2026-05-'));
+  expect(parseLegs([...lines, ...again].join('\n'))).toHaveLength(10);
 });

@@ -7,7 +7,7 @@ import {useEffect, useRef, useState} from 'react';
 import {AbsoluteFill, spring, staticFile, useCurrentFrame, useDelayRender, useVideoConfig} from 'remotion';
 import {cameraAt, framingPoints, maxZoomFor, type Cam} from './camera';
 import {COLOR, GLYPHS, PALETTE as P, tilesUrl, VISITED, type Mode, type Pt} from './config';
-import {homeOf, type Leg} from './csv';
+import {startOf, type Leg} from './csv';
 import {flag} from './geometry';
 import {icon} from './icons';
 import {stateAt} from './state';
@@ -72,11 +72,11 @@ export const Recap = ({legs, schedule}: RecapProps) => {
   useEffect(() => {
     if (!ref.current) return;
     let live = true;
-    const home = homeOf(legs);
+    const start = startOf(legs);
     const m = new maplibregl.Map({
       container: ref.current,
       style,
-      center: home.at,
+      center: start.at,
       zoom: 4,
       interactive: false,
       attributionControl: false,
@@ -86,7 +86,7 @@ export const Recap = ({legs, schedule}: RecapProps) => {
     m.on('load', async () => {
       const icons = await Promise.all(MODES.map(icon));
       // Natural Earth 50m shapes under the water layer, so their coarser coastline is clipped by Protomaps water.
-      const visitedCodes = new Set([home.country, ...legs.map((l) => l.toCountry)]);
+      const visitedCodes = new Set([start.country, ...legs.map((l) => l.toCountry)].filter(Boolean));
       const shapes: FeatureCollection = await (await fetch(staticFile('ne_50m_admin_0_countries.geojson'))).json();
       shapes.features = shapes.features.filter((f) => visitedCodes.has(f.properties!.code));
       if (!live) return;
@@ -124,7 +124,7 @@ export const Recap = ({legs, schedule}: RecapProps) => {
       cams.current = {
         legs: framingPoints(legs).map((pts) => camFor(m, pts)),
         // More room on the right: the year's eastmost stops can carry long labels.
-        overview: camFor(m, [home.at, ...legs.map((l) => l.to.at)], {...PADDING, right: 250}),
+        overview: camFor(m, [start.at, ...legs.map((l) => l.to.at)], {...PADDING, right: 250}),
       };
       m.jumpTo(cameraAt(0, schedule, cams.current.legs, cams.current.overview));
       m.once('idle', () => {

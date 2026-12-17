@@ -1,0 +1,8 @@
+trip,trip_dates,date,from,from_lon,from_lat,to,to_lon,to_lat,to_country,mode,label_side
+Porto,6 – 8 Feb,2026-02-06,Lisbon,-9.1393,38.7223,Porto,-8.6291,41.1579,PT,train,
+Porto,6 – 8 Feb,2026-02-08,Porto,-8.6291,41.1579,Lisbon,-9.1393,38.7223,PT,train,
+Madrid,1 Mar,2026-03-01,Lisbon,-9.1393,38.7223,Madrid,-3.7038,40.4168,ES,train,
+Copenhagen,14 – 17 May,2026-05-14,Madrid,-3.7038,40.4168,Frankfurt,8.5706,50.0333,,plane,
+Copenhagen,14 – 17 May,2026-05-14,Frankfurt,8.5706,50.0333,Copenhagen,12.6561,55.6179,DK,plane,
+Copenhagen,14 – 17 May,2026-05-17,Copenhagen,12.6561,55.6179,Madrid,-3.7038,40.4168,ES,plane,
+Marrakesh,20 Dec – 4 Jan,2026-12-20,Madrid,-3.7038,40.4168,Marrakesh,-8.0363,31.6069,MA,plane,
