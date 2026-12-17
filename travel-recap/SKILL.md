@@ -22,7 +22,9 @@ it.
 4. Extra stops: photo locations (Google Photos, Apple Photos) show the day trips and towns inside a trip that the
    tracker leaves out. Take towns, villages and landmarks, never restaurants, hotels or other lodging.
 5. Before the first render, check every stop that is not an airport, and its date, against photo locations. Guessed
-   points drift: in one real year, five guessed stops were 1–6 km off and one date was wrong.
+   points drift: in one real year, five guessed stops were 1–6 km off and one date was wrong. The photos confirm the
+   place and the date; the coordinate stays a public one (see Coordinates). Never copy a photo's own coordinate:
+   evening and morning shots in one spot mark where the person slept.
 
 ## The CSV
 
@@ -82,11 +84,12 @@ airport (MXP), because the trip flew there; the other stops are city centres.
 - Airports: `longitude_deg` and `latitude_deg` from OurAirports `airports.csv` (https://ourairports.com/data/).
 - Towns: the city centre from any map. Longitude comes first in the CSV; a swapped pair puts the stop in the wrong
   place or fails the range check.
+- Landmarks, parks and peaks: the point of the place's Wikipedia article.
 
 ## Privacy
 
-Use city centres and airports only, never a home, hotel or friend's address. The video shows every stop and the
-dates of every trip, and a posted story or reel is public.
+Use city centres, airports and landmark points only, never a home, hotel or friend's address. The video shows every
+stop and the dates of every trip, and a posted story or reel is public.
 
 ## Map key
 
