@@ -9,8 +9,20 @@ Renders one Instagram story (1080×1920, under 60 s) that replays a year of trav
 when someone asks to make their travel recap or to check their recap CSV. Run every command from this folder,
 `travel-recap/`. It needs macOS and Node.js 22 (22.12 or newer) or 24.
 
-To make a recap: collect the trips (dates, places, how they moved), write `data/my-year.csv` in the format below, set
-up the map key once, then render. The person checks the stops, modes and titles in the video before posting it.
+To make a recap: collect the trips (dates, places, how they moved) as below, write `data/my-year.csv` in the format
+below, set up the map key once, then render. The person checks the stops, modes and titles in the video before posting
+it.
+
+## Collecting the trips
+
+1. Trips and countries: a travel tracker (NomadMania, Been, Polarsteps) or the person's own list. Note the year's
+   country count: the video's count must match it.
+2. Flights: a flight log (Flighty, Flightradar24) or booking emails.
+3. Ground legs: train and bus tickets, booking emails, or the person's memory. Ask about every mode you guess.
+4. Extra stops: photo locations (Google Photos, Apple Photos) show the day trips and towns inside a trip that the
+   tracker leaves out. Take towns, villages and landmarks, never restaurants, hotels or other lodging.
+5. Before the first render, check every stop that is not an airport, and its date, against photo locations. Guessed
+   points drift: in one real year, five guessed stops were 1–6 km off and one date was wrong.
 
 ## The CSV
 
@@ -24,23 +36,29 @@ One row per leg (one move from one stop to the next), in date order. The header 
 | `date` | the leg's date, `YYYY-MM-DD` |
 | `from`, `from_lon`, `from_lat` | start stop: name, longitude, latitude |
 | `to`, `to_lon`, `to_lat` | end stop |
-| `to_country` | the end stop's country as two capital letters (ISO 3166-1 alpha-2, `IT`) |
+| `to_country` | the end stop's country as two capital letters (ISO 3166-1 alpha-2, `IT`); empty for a connection airport |
 | `mode` | `plane`, `train`, `car`, `bus` or `boat` |
 | `label_side` | `left` or `right` (empty means `right`): which side of the dot the `to` label tries first |
 
 Rules:
 
-- Home is the `from` of the first row, at its city centre even when the trip flies from there. Every trip starts
-  and ends at home. A trip that runs past 31 December still ends with its leg home, even if that leg is dated in
-  January. A trip that started last year belongs to last year's recap, so leave it out. The title year comes from the
-  first row.
-- A stop has one name and one coordinate for the whole year: its airport if the person flew there, otherwise the city
-  centre. A leg starts where the previous leg of the same trip ended.
-- All rows of one trip share the same `trip` and `trip_dates`. A typo in `trip` splits the trip in two, and the parser
-  then says the second part does not start at home.
+- The year starts at the `from` of the first row. Some later row must go there, because the CSV takes the start's
+  country from that row. The title year comes from the first row too.
+- Each trip starts where the trip before it ended: at home, or at the new home after a move. A trip that ends away
+  from where it started is a move.
+- A trip still on at the end of the year may stop at its last place: the video holds there for the days left until
+  31 December. Or end it with the leg home, dated in January. A trip that started last year belongs to last year's
+  recap, so leave it out.
+- A stop has one name and one coordinate for the whole year: its airport if the person only flew there, otherwise the
+  city centre. Home, a city reached both by air and by land, and a city with two airports (in at one, out at the
+  other) all take the city centre. A leg starts where the previous leg of the same trip ended.
+- A connection airport between two flights of one trip gets an empty `to_country`: the map draws it, but it adds no
+  country and no flag. Leave it out of the title.
+- All rows of one trip share the same `trip` and `trip_dates`. A typo in either splits the trip in two, and the parser
+  stops at the first row of the split-off part and asks about a typo.
 - No comma inside a cell: the parser splits on commas and has no quoting. Write `Washington DC`, not
   `Washington, D.C.`.
-- Days count from a trip's first leg to its last, both days included.
+- Days count from a trip's first leg to its last, both days included. A year that ends away counts to 31 December.
 - In Excel, save as "CSV UTF-8": plain CSV breaks `·` and `–` in titles.
 
 A broken row stops the render before the first frame, with its row number and the reason, for example
